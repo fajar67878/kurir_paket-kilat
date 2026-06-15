@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Paket Kilat Simulator</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#1a1a1a;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+
+/* ── SCREENS ── */
+#menuScr,#gameOverScr{position:fixed;inset:0;background:rgba(8,80,65,0.97);display:flex;align-items:center;justify-content:center;z-index:100;flex-direction:column;gap:12px}
+#menuScr.hide,#gameOverScr.hide{display:none}
+.mcard{background:#fff;border-radius:16px;padding:2rem 2.5rem;width:360px;text-align:center}
+.mcard h1{color:#085041;font-size:1.8rem;margin-bottom:.3rem}
+.mcard p{color:#666;font-size:.85rem;margin-bottom:1.2rem;line-height:1.6}
+.mcard .keys{text-align:left;background:#f5f5f0;border-radius:8px;padding:.8rem 1rem;margin-bottom:1.2rem;font-size:.78rem;color:#555;line-height:2}
+.mcard .keys b{color:#085041}
+.btn-go{width:100%;padding:.75rem;background:#1D9E75;color:#fff;border:none;border-radius:8px;font-size:1rem;font-weight:700;cursor:pointer}
+.btn-go:hover{background:#085041}
+.gostat{font-size:.95rem;color:#333;line-height:2.2;margin-bottom:1rem}
+.gostat b{color:#085041;font-size:1.1rem}
+
+/* ── HUD ── */
+#hud{background:#085041;color:#fff;display:flex;padding:.4rem .8rem;flex-shrink:0}
+.hc{flex:1;text-align:center;border-right:1px solid rgba(255,255,255,.1);padding:.2rem}
+.hc:last-child{border:none}
+.hl{font-size:.55rem;opacity:.6;text-transform:uppercase;letter-spacing:.06em;display:block}
+.hv{font-size:1rem;font-weight:700;display:block}
+.hv.red{color:#ff6b6b}
+
+/* ── ARENA ── */
+#arena{flex:1;display:flex;gap:8px;padding:8px;min-height:0}
+
+/* ── MAP ── */
+#mapBox{flex:1;position:relative;border-radius:8px;overflow:hidden;background:#E6E4DC;border:1px solid #ccc}
+canvas{display:block;width:100%;height:100%}
+#statusMsg{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:.75rem;color:#777;pointer-events:none}
+#statusMsg.g{color:#0F6E56;font-weight:700}
+#statusMsg.b{color:#c0392b;font-weight:700}
+#statusMsg.i{color:#2980b9;font-weight:700}
+#statusMsg.t{color:#e67e22;font-weight:700}
+
+/* ── PANEL ── */
+#panel{width:220px;flex-shrink:0;display:flex;flex-direction:column;gap:6px}
+#pTitle{background:#fff;border-radius:6px;text-align:center;font-size:.72rem;font-weight:700;color:#085041;padding:.35rem;border:1px solid #ccc}
+#orderBox{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:5px;min-height:0}
+.empty{text-align:center;color:#aaa;font-size:.78rem;padding:1.5rem 0}
+
+/* ORDER CARD */
+.oc{background:#fff;border:1.5px solid #ddd;border-radius:7px;padding:.45rem .55rem .5rem;cursor:pointer;position:relative;overflow:hidden}
+.oc:hover{border-color:#1D9E75}
+.oc.sel{border-color:#1D9E75;border-width:2px;background:#f0faf6}
+.obar{position:absolute;left:0;top:4px;bottom:4px;width:3px;border-radius:2px}
+.onum{position:absolute;top:4px;right:6px;font-size:.65rem;font-weight:700;color:#bbb}
+.on{font-size:.8rem;font-weight:700;color:#222;padding-left:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:16px}
+.od{font-size:.68rem;color:#888;padding-left:7px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.om{display:flex;align-items:center;gap:4px;margin-top:3px;padding-left:7px}
+.baj{font-size:.58rem;font-weight:700;padding:1px 5px;border-radius:3px}
+.pay{font-size:.66rem;color:#0F6E56;font-weight:700;margin-left:auto}
+.otim{font-size:.63rem;font-weight:700;padding-left:7px;margin-top:2px}
+.ttr{height:3px;background:#eee;border-radius:2px;margin-top:3px;overflow:hidden}
+.tfi{height:100%;border-radius:2px}
+
+/* BUTTONS */
+#btns{display:flex;flex-direction:column;gap:4px}
+.ab{width:100%;padding:.48rem;border:1.5px solid #bbb;border-radius:6px;background:#fff;font-size:.8rem;font-weight:600;cursor:pointer}
+.ab:hover:not(:disabled){background:#f0f0ee}
+.ab:disabled{opacity:.35;cursor:default}
+.ab.pri{background:#1D9E75;color:#fff;border-color:#085041}
+.ab.pri:hover:not(:disabled){background:#085041}
+.ab.trb{background:#faeeda;color:#BA7517;border-color:#BA7517}
+.ab.trb.on{background:#e67e22;color:#fff}
+</style>
+</head>
+<body>
+
+<!-- MENU -->
+<div id="menuScr">
+  <div class="mcard">
+    <h1>🛵 Paket Kilat</h1>
+    <p>Antar semua paket sebelum waktu habis!<br>Paket <b style="color:#E24B4A">KILAT KHUSUS</b> = bayaran tertinggi</p>
+    <div class="keys">
+      <b>Klik kartu paket</b> → Pilih paket<br>
+      <b>Tombol Antar / Enter</b> → Kirim kurir<br>
+      <b>S</b> → Lewati &nbsp;&nbsp; <b>T</b> → Turbo 3× kecepatan
+    </div>
+    <button class="btn-go" onclick="startGame()">▶ Mulai Game</button>
+  </div>
+</div>
+
+<!-- GAME OVER -->
+<div id="gameOverScr" class="hide">
+  <div class="mcard">
+    <h1>⏰ Waktu Habis!</h1>
+    <div class="gostat" id="goStat"></div>
+    <button class="btn-go" onclick="startGame()">🔄 Main Lagi</button>
+    <br><br>
+    <button style="background:none;border:none;color:#aaa;cursor:pointer;font-size:.85rem" onclick="document.getElementById('gameOverScr').classList.add('hide');document.getElementById('menuScr').classList.remove('hide')">← Menu</button>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hc"><span class="hl">SKOR</span><span class="hv" id="hS">0</span></div>
+  <div class="hc"><span class="hl">PAKET</span><span class="hv" id="hP">0/0</span></div>
+  <div class="hc"><span class="hl">PENDAPATAN</span><span class="hv" id="hU">Rp0</span></div>
+  <div class="hc"><span class="hl">WAKTU</span><span class="hv" id="hW">60s</span></div>
+  <div class="hc"><span class="hl">TURBO</span><span class="hv" id="hT">3x ⚡</span></div>
+</div>
+
+<!-- ARENA -->
+<div id="arena">
+  <div id="mapBox">
+    <canvas id="cv"></canvas>
+    <div id="statusMsg">Siap!</div>
+  </div>
+  <div id="panel">
+    <div id="pTitle">📦 Antrian Paket</div>
+    <div id="orderBox"><div class="empty">Menunggu paket...</div></div>
+    <div id="btns">
+      <button class="ab pri" id="bAntar" disabled onclick="doAntar()">📦 Antar Paket</button>
+      <button class="ab" onclick="doLewati()">⏭ Lewati</button>
+      <button class="ab trb" id="bTurbo" onclick="doTurbo()">⚡ Turbo (3x)</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+var LOCS=[
+  {n:"Gudang",   rx:.50,ry:.50,ic:"🏭",base:true, co:"#1D9E75"},
+  {n:"Sudirman", rx:.12,ry:.18,ic:"🏢",base:false,co:"#378ADD"},
+  {n:"Kos Budi", rx:.82,ry:.12,ic:"🏠",base:false,co:"#378ADD"},
+  {n:"Toko Sari",rx:.88,ry:.65,ic:"🏪",base:false,co:"#378ADD"},
+  {n:"Kantor",   rx:.18,ry:.80,ic:"🏛",base:false,co:"#378ADD"},
+  {n:"Apotek",   rx:.65,ry:.88,ic:"💊",base:false,co:"#378ADD"},
+  {n:"RS",       rx:.08,ry:.50,ic:"🏥",base:false,co:"#E24B4A"},
+  {n:"Mal",      rx:.73,ry:.35,ic:"🛍",base:false,co:"#BA7517"},
+];
+var TYPES=[
+  {la:"KILAT KHUSUS",pay:35000,tl:14,pts:500,co:"#E24B4A",lt:"#FCEBEB",bc:"#A32D2D"},
+  {la:"EXPRESS",     pay:20000,tl:24,pts:200,co:"#BA7517",lt:"#FAEEDA",bc:"#854F0B"},
+  {la:"REGULER",     pay:8000, tl:38,pts:50, co:"#378ADD",lt:"#E6F1FB",bc:"#185FA5"},
+];
+var PKGS=["Kue Ultah 🎂","Obat 💊","Dokumen 📄","Laptop 💻","Baju 👗","Sepatu 👟","Makanan 🍱","Bunga 🌸","Parfum 🧴","Buku 📚"];
+
+// ── CANVAS ────────────────────────────────────────────────────────────────────
+var cv=document.getElementById("cv");
+var cx=cv.getContext("2d");
+function resCV(){cv.width=cv.offsetWidth||700;cv.height=cv.offsetHeight||460;}
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+var G=null,RAF=null,OID=0;
+
+function initG(){
+  return{
+    sc:0,mo:0,del:0,tot:0,time:60,
+    c:{rx:.5,ry:.5,tx:.5,ty:.5,spd:.0022,mov:false,carry:false},
+    ords:[],sel:null,
+    trb:3,trbOn:false,trbEnd:0,
+    pts:[],
+    ns:0, // next spawn timestamp
+    ls:performance.now(), // last second
+  };
+}
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function rp(n){return "Rp"+Math.round(n).toLocaleString("id-ID");}
+function rnd(a,b){return a+Math.random()*(b-a);}
+function sisa(o){return Math.max(0,o.tl-(Date.now()-o.born)/1000);}
+
+function setMsg(t,c){
+  var el=document.getElementById("statusMsg");
+  el.textContent=t; el.className=c||"";
+}
+
+function updateHUD(){
+  if(!G)return;
+  document.getElementById("hS").textContent=G.sc.toLocaleString("id-ID");
+  document.getElementById("hP").textContent=G.del+"/"+G.tot;
+  document.getElementById("hU").textContent=rp(G.mo);
+  var tw=document.getElementById("hW");
+  tw.textContent=G.time+"s";
+  tw.className="hv"+(G.time<=10?" red":"");
+  document.getElementById("hT").textContent=G.trb+"x ⚡";
+}
+
+// ── RENDER ORDER LIST ─────────────────────────────────────────────────────────
+function renderOrders(){
+  var box=document.getElementById("orderBox");
+  if(!G||G.ords.length===0){
+    box.innerHTML='<div class="empty">Menunggu paket...</div>';
+    document.getElementById("bAntar").disabled=true;
+    return;
+  }
+  box.innerHTML="";
+  for(var i=0;i<G.ords.length;i++){
+    (function(o,idx){
+      var s=sisa(o), pct=s/o.tl;
+      var dest=LOCS[o.dest];
+      var isSel=G.sel&&G.sel.id===o.id;
+      var bc=pct>.5?"#1D9E75":pct>.25?"#EF9F27":"#E24B4A";
+
+      var div=document.createElement("div");
+      div.className="oc"+(isSel?" sel":"");
+
+      div.innerHTML=
+        '<div class="obar" style="background:'+o.co+'"></div>'+
+        '<div class="onum">'+(idx+1)+'</div>'+
+        '<div class="on">'+o.name+'</div>'+
+        '<div class="od">'+dest.ic+' '+dest.n+'</div>'+
+        '<div class="om">'+
+          '<span class="baj" style="background:'+o.lt+';color:'+o.bc+'">'+o.la+'</span>'+
+          '<span class="pay">'+rp(o.pay)+'</span>'+
+        '</div>'+
+        '<div class="otim" style="color:'+bc+'">⏱ '+Math.ceil(s)+'s</div>'+
+        '<div class="ttr"><div class="tfi" style="width:'+(pct*100)+'%;background:'+bc+'"></div></div>';
+
+      div.onclick=(function(ord){return function(){pilih(ord);};})(o);
+      box.appendChild(div);
+    })(G.ords[i],i);
+  }
+  document.getElementById("bAntar").disabled=(!G.sel||G.c.mov);
+}
+
+// ── SPAWN ─────────────────────────────────────────────────────────────────────
+function spawn(){
+  if(!G||G.ords.length>=4)return;
+  var di=1+Math.floor(Math.random()*(LOCS.length-1));
+  var r=Math.random();
+  var t=r<.22?TYPES[0]:r<.55?TYPES[1]:TYPES[2];
+  OID++;
+  var o={
+    id:OID,dest:di,
+    la:t.la,pay:t.pay,tl:t.tl,pts:t.pts,
+    co:t.co,lt:t.lt,bc:t.bc,
+    name:PKGS[Math.floor(Math.random()*PKGS.length)],
+    born:Date.now(),delivering:false
+  };
+  G.ords.push(o);
+  G.tot++;
+  updateHUD();
+  renderOrders();
+  console.log("Spawn paket #"+OID+": "+o.name+" → "+LOCS[di].n);
+}
+
+// ── AKSI ──────────────────────────────────────────────────────────────────────
+function pilih(o){
+  if(!G||G.c.mov)return;
+  G.sel=o;
+  setMsg("📦 "+o.name+" → "+LOCS[o.dest].n,"i");
+  renderOrders();
+}
+
+function doAntar(){
+  if(!G||!G.sel||G.c.mov)return;
+  var d=LOCS[G.sel.dest];
+  G.c.tx=d.rx;G.c.ty=d.ry;
+  G.c.mov=true;G.c.carry=true;
+  G.sel.delivering=true;
+  setMsg("🛵 Menuju "+d.n+"...","i");
+  renderOrders();
+}
+
+function doTiba(){
+  if(!G||!G.sel)return;
+  var o=G.sel;
+  var pct=sisa(o)/o.tl;
+  var bonus=pct>.6?Math.round(o.pay*.5):0;
+  var earn=o.pay+bonus;
+  G.sc+=earn+o.pts; G.mo+=earn; G.del++;
+  setMsg("✓ "+LOCS[o.dest].n+"! +"+rp(earn)+(bonus?" 🎉":""),"g");
+  G.ords=G.ords.filter(function(x){return x.id!==o.id;});
+  G.sel=null;G.c.carry=false;G.c.mov=false;
+  updateHUD();renderOrders();
+}
+
+function doLewati(){
+  if(!G)return;
+  if(!G.sel){setMsg("Pilih paket dulu!","b");return;}
+  G.ords=G.ords.filter(function(x){return x.id!==G.sel.id;});
+  G.sel=null;G.c.carry=false;
+  setMsg("Paket dilewati.","");
+  updateHUD();renderOrders();
+}
+
+function doTurbo(){
+  if(!G)return;
+  if(G.trb<=0){setMsg("Turbo habis!","b");return;}
+  G.trb--;G.trbOn=true;G.trbEnd=Date.now()+5000;
+  document.getElementById("bTurbo").classList.add("on");
+  setMsg("⚡ TURBO! 5 detik!","t");
+  updateHUD();
+}
+
+// ── UPDATE LOGIC ──────────────────────────────────────────────────────────────
+function update(now){
+  // Timer
+  if(now-G.ls>=1000){
+    G.time--;G.ls=now;updateHUD();
+    if(G.time<=0){doGameOver();return;}
+  }
+  // Turbo off
+  if(G.trbOn&&Date.now()>G.trbEnd){
+    G.trbOn=false;
+    document.getElementById("bTurbo").classList.remove("on");
+  }
+  // Kurir bergerak
+  var c=G.c,spd=(G.trbOn?3:1)*c.spd;
+  if(c.mov){
+    var dx=c.tx-c.rx,dy=c.ty-c.ry;
+    var dist=Math.sqrt(dx*dx+dy*dy);
+    if(dist<spd*1.5){c.rx=c.tx;c.ry=c.ty;c.mov=false;doTiba();}
+    else{
+      c.rx+=dx/dist*spd;c.ry+=dy/dist*spd;
+      if(G.trbOn)G.pts.push({x:c.rx*cv.width,y:c.ry*cv.height,vx:rnd(-1.5,1.5),vy:rnd(-1.5,1.5),l:1,r:rnd(3,6)});
+    }
+  }
+  // Partikel
+  G.pts=G.pts.filter(function(p){p.x+=p.vx;p.y+=p.vy;p.l-=.07;return p.l>0;});
+  // Spawn
+  if(Date.now()>G.ns){spawn();G.ns=Date.now()+3500;}
+  // Kadaluarsa
+  var pb=G.ords.length;
+  G.ords=G.ords.filter(function(o){
+    if(!o.delivering&&sisa(o)<=0){
+      if(G.sel&&G.sel.id===o.id){G.sel=null;G.c.carry=false;}
+      return false;
+    }
+    return true;
+  });
+  if(G.ords.length<pb)setMsg("⏰ Paket kadaluarsa!","b");
+}
+
+// ── DRAW ──────────────────────────────────────────────────────────────────────
+function draw(){
+  var W=cv.width,H=cv.height;
+  cx.clearRect(0,0,W,H);
+  cx.fillStyle="#E6E4DC";cx.fillRect(0,0,W,H);
+
+  var B=LOCS[0],bx=B.rx*W,by=B.ry*H;
+  // Jalan
+  LOCS.slice(1).forEach(function(l){
+    var lx=l.rx*W,ly=l.ry*H;
+    cx.beginPath();cx.moveTo(bx,by);cx.lineTo(lx,ly);
+    cx.strokeStyle="#C8C6BE";cx.lineWidth=16;cx.lineCap="round";cx.stroke();
+    cx.beginPath();cx.moveTo(bx,by);cx.lineTo(lx,ly);
+    cx.strokeStyle="#F0EEE8";cx.lineWidth=5;cx.stroke();
+  });
+  // Partikel
+  G.pts.forEach(function(p){
+    cx.beginPath();cx.arc(p.x,p.y,p.r*p.l,0,Math.PI*2);
+    cx.fillStyle="rgba(230,126,34,"+(p.l*.8)+")";cx.fill();
+  });
+  // Lokasi
+  LOCS.forEach(function(l,i){
+    var lx=l.rx*W,ly=l.ry*H,r=l.base?22:15;
+    // Ring aktif
+    if(!l.base&&G.ords.some(function(o){return o.dest===i&&!o.delivering;})){
+      cx.beginPath();cx.arc(lx,ly,r+7,0,Math.PI*2);
+      cx.strokeStyle=l.co+"66";cx.lineWidth=2.5;cx.stroke();
+    }
+    // Lingkaran
+    cx.beginPath();cx.arc(lx,ly,r,0,Math.PI*2);
+    cx.fillStyle=l.base?"#1D9E75":"#fff";cx.fill();
+    cx.strokeStyle=l.co;cx.lineWidth=l.base?3:1.5;cx.stroke();
+    // Ikon
+    cx.font=(l.base?17:13)+"px Arial";
+    cx.textAlign="center";cx.textBaseline="middle";
+    cx.fillStyle=l.base?"#fff":"#333";
+    cx.fillText(l.ic,lx,ly);
+    // Label
+    cx.font="10px Arial";cx.fillStyle="#444";
+    cx.fillText(l.n,lx,ly+r+9);
+  });
+  // Kurir
+  var c=G.c,qx=c.rx*W,qy=c.ry*H;
+  cx.beginPath();cx.ellipse(qx,qy+12,13,5,0,0,Math.PI*2);
+  cx.fillStyle="rgba(0,0,0,.15)";cx.fill();
+  cx.beginPath();cx.arc(qx,qy,16,0,Math.PI*2);
+  cx.fillStyle="#085041";cx.fill();
+  cx.beginPath();cx.arc(qx,qy,13,0,Math.PI*2);
+  cx.fillStyle="#1D9E75";cx.fill();
+  cx.font="13px Arial";cx.textAlign="center";cx.textBaseline="middle";
+  cx.fillText("🛵",qx,qy);
+  if(c.carry){
+    cx.beginPath();cx.arc(qx+11,qy-16,8,0,Math.PI*2);
+    cx.fillStyle="#085041";cx.fill();
+    cx.font="9px Arial";cx.fillText("📦",qx+11,qy-16);
+  }
+}
+
+// ── GAME LOOP ─────────────────────────────────────────────────────────────────
+function loop(now){
+  update(now);draw();renderOrders();
+  RAF=requestAnimationFrame(loop);
+}
+
+// ── GAME OVER ─────────────────────────────────────────────────────────────────
+function doGameOver(){
+  cancelAnimationFrame(RAF);
+  var grades=[
+    {min:150000,e:"🏆",t:"Kurir Legendaris!"},
+    {min:80000, e:"⭐⭐⭐",t:"Kurir Profesional"},
+    {min:40000, e:"⭐⭐",t:"Kurir Handal"},
+    {min:0,     e:"⭐",t:"Kurir Pemula"},
+  ];
+  var g=grades.find(function(x){return G.mo>=x.min;});
+  document.getElementById("goStat").innerHTML=
+    "<div style='font-size:2rem'>"+g.e+"</div>"+
+    "<div style='color:#085041;font-weight:700;margin-bottom:.5rem'>"+g.t+"</div>"+
+    "Skor: <b>"+G.sc.toLocaleString("id-ID")+"</b><br>"+
+    "Pendapatan: <b>"+rp(G.mo)+"</b><br>"+
+    "Terkirim: <b>"+G.del+" / "+G.tot+" paket</b>";
+  document.getElementById("gameOverScr").classList.remove("hide");
+}
+
+// ── START ─────────────────────────────────────────────────────────────────────
+function startGame(){
+  cancelAnimationFrame(RAF);
+  // Sembunyikan overlay
+  document.getElementById("menuScr").classList.add("hide");
+  document.getElementById("gameOverScr").classList.add("hide");
+  document.getElementById("bTurbo").classList.remove("on");
+  setMsg("Memuat...","");
+
+  // Tunggu 3 frame supaya browser render arena dulu
+  var frames=0;
+  function waitFrames(now){
+    frames++;
+    if(frames<3){requestAnimationFrame(waitFrames);return;}
+    // Sekarang ukur canvas
+    resCV();
+    G=initG();
+    G.ls=now;
+    G.ns=Date.now()+800; // spawn pertama dalam 0.8 detik
+    updateHUD();
+    renderOrders();
+    setMsg("Klik kartu paket lalu klik Antar Paket ✅","");
+    // Spawn 2 paket langsung
+    spawn();
+    setTimeout(function(){spawn();},400);
+    RAF=requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(waitFrames);
+}
+
+// ── KEYBOARD ──────────────────────────────────────────────────────────────────
+document.addEventListener("keydown",function(e){
+  var onGame=!document.getElementById("menuScr").classList.contains("hide")===false
+             &&document.getElementById("gameOverScr").classList.contains("hide");
+  if(onGame){
+    if(e.key==="1")pilih(G&&G.ords[0]);
+    else if(e.key==="2")pilih(G&&G.ords[1]);
+    else if(e.key==="3")pilih(G&&G.ords[2]);
+    else if(e.key==="4")pilih(G&&G.ords[3]);
+    else if(e.key==="Enter")doAntar();
+    else if(e.key==="s"||e.key==="S")doLewati();
+    else if(e.key==="t"||e.key==="T")doTurbo();
+  }
+  if(e.key===" "){startGame();}
+});
+
+window.addEventListener("resize",function(){resCV();if(G)draw();});
+</script>
+</body>
+</html>
